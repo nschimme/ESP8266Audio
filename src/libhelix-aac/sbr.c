@@ -206,8 +206,13 @@ int DecodeSBRBitstream(AACDecInfo *aacDecInfo, int chBase) {
 
     headerFlag = GetBits(&bsi, 1);
     if (headerFlag) {
+#if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
+        /* get sample rate index for core rate (single-rate mode) */
+        psi->sampRateIdx = GetSampRateIdx(aacDecInfo->sampRate);
+#else
         /* get sample rate index for output sample rate (2x base rate) */
         psi->sampRateIdx = GetSampRateIdx(2 * aacDecInfo->sampRate);
+#endif
         if (psi->sampRateIdx < 0 || psi->sampRateIdx >= NUM_SAMPLE_RATES) {
             return ERR_AAC_SBR_BITSTREAM;
         } else if (psi->sampRateIdx >= NUM_SAMPLE_RATES_SBR) {

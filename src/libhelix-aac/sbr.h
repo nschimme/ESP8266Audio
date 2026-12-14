@@ -70,7 +70,7 @@
 
 #define NUM_TIME_SLOTS			16
 #define SAMPLES_PER_SLOT		2	/* RATE in spec */
-#define NUM_SAMPLE_RATES_SBR	9	/* downsampled (single-rate) mode unsupported, so only use Fs_sbr >= 16 kHz */
+#define NUM_SAMPLE_RATES_SBR	9	/* only use Fs_sbr >= 16 kHz */
 
 #define MAX_NUM_ENV					5
 #define MAX_NUM_NOISE_FLOORS		2
