@@ -591,17 +591,16 @@ static void QMFSynthesis32Conv(int *cPtr, int *delay, int dIdx, short *outbuf, i
 
     for (k = 0; k <= 31; k++) {
         sum64.w64 = 0;
-        sum64.w64 = MADD64(sum64.w64, cPtr[0], delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
-        sum64.w64 = MADD64(sum64.w64, cPtr[1], delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
-        sum64.w64 = MADD64(sum64.w64, cPtr[2], delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
-        sum64.w64 = MADD64(sum64.w64, cPtr[3], delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
-        sum64.w64 = MADD64(sum64.w64, cPtr[4], delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
-        sum64.w64 = MADD64(sum64.w64, cPtr[5], delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
-        sum64.w64 = MADD64(sum64.w64, cPtr[6], delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
-        sum64.w64 = MADD64(sum64.w64, cPtr[7], delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
-        sum64.w64 = MADD64(sum64.w64, cPtr[8], delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
-        sum64.w64 = MADD64(sum64.w64, cPtr[9], delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
-        cPtr += 20;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
 
         dOff0++;
         dOff1--;
