@@ -350,7 +350,7 @@ typedef struct _PSInfoSBR {
 
 #if defined(AAC_ENABLE_PS) && AAC_ENABLE_PS
     int                   psUsed;
-    PSData                psData;
+    PSState               psState;
 #endif
 
 } PSInfoSBR;

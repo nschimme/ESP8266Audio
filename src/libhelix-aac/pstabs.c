@@ -1,132 +1,327 @@
-/* ***** BEGIN LICENSE BLOCK *****
-    Source last modified: $Id: pstabs.c,v 1.0 2023/10/01 00:00:00 $
-
-    Portions Copyright (c) 1995-2005 RealNetworks, Inc. All Rights Reserved.
-
-    The contents of this file, and the files included with this file,
-    are subject to the current version of the RealNetworks Public
-    Source License (the "RPSL") available at
-    http://www.helixcommunity.org/content/rpsl unless you have licensed
-    the file under the current version of the RealNetworks Community
-    Source License (the "RPSL") available at
-    http://www.helixcommunity.org/content/rcsl, in which case the RCSL
-    will apply. You may also obtain the license terms directly from
-    RealNetworks.  You may not use this file except in compliance with
-    the RPSL or, if you have a valid RCSL with RealNetworks applicable
-    to this file, the RCSL.  Please see the applicable RPSL or RCSL for
-    the rights, obligations and limitations governing use of the
-    contents of the file.
-
-    This file is part of the Helix DNA Technology. RealNetworks is the
-    developer of the Original Code and owns the copyrights in the
-    portions it created.
-
-    This file, and the files included with this file, is distributed
-    and made available on an 'AS IS' basis, WITHOUT WARRANTY OF ANY
-    KIND, EITHER EXPRESS OR IMPLIED, AND REALNETWORKS HEREBY DISCLAIMS
-    ALL SUCH WARRANTIES, INCLUDING WITHOUT LIMITATION, ANY WARRANTIES
-    OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE, QUIET
-    ENJOYMENT OR NON-INFRINGEMENT.
-
-    Technology Compatibility Kit Test Suite(s) Location:
-      http://www.helixcommunity.org/content/tck
-
-    Contributor(s):
-
- * ***** END LICENSE BLOCK ***** */
-
+/* Generated from ../faac/libfaad/sbr_dec_tables.c -- do not edit by hand */
 #include "ps.h"
 
-#if defined(AAC_ENABLE_PS) && AAC_ENABLE_PS
-
-/* Dequantization scale factor tables in PROGMEM (Q30 format, capped to 32-bit max) */
-
-/* IID (Inter-channel Intensity Difference) scale factors c1 in Q30 */
-const int iid_scale_tab[15] PROGMEM = {
-    0x055db01a, /* -7 */
-    0x0a04ad8a, /* -6 */
-    0x0f977a65, /* -5 */
-    0x17ac04a3, /* -4 */
-    0x1f5eb7ff, /* -3 */
-    0x26658333, /* -2 */
-    0x2a95110e, /* -1 */
-    0x2d413ccd, /*  0 */
-    0x2fc732ab, /*  1 */
-    0x3333dd97, /*  2 */
-    0x37c8dc9d, /*  3 */
-    0x3b7613c8, /*  4 */
-    0x3e125c4d, /*  5 */
-    0x3f360602, /*  6 */
-    0x3fc64fab  /*  7 */
+const PSHuffEntry ps_huff_iid_df_fine[61] = {
+    { 0x0001feb4u, 18 },
+    { 0x0001feb5u, 18 },
+    { 0x0001fd76u, 18 },
+    { 0x0001fd77u, 18 },
+    { 0x0001fd74u, 18 },
+    { 0x0001fd75u, 18 },
+    { 0x0001fe8au, 18 },
+    { 0x0001fe8bu, 18 },
+    { 0x0001fe88u, 18 },
+    { 0x0000fe80u, 17 },
+    { 0x0001feb6u, 18 },
+    { 0x0000fe82u, 17 },
+    { 0x0000feb8u, 17 },
+    { 0x00007f42u, 16 },
+    { 0x00007faeu, 16 },
+    { 0x00003fafu, 15 },
+    { 0x00001fd1u, 14 },
+    { 0x00001fe9u, 14 },
+    { 0x00000fe9u, 13 },
+    { 0x000007eau, 12 },
+    { 0x000007fbu, 12 },
+    { 0x000003fbu, 11 },
+    { 0x000001fbu, 10 },
+    { 0x000001ffu, 10 },
+    { 0x0000007cu, 8 },
+    { 0x0000003cu, 7 },
+    { 0x0000001cu, 6 },
+    { 0x0000000cu, 5 },
+    { 0x00000000u, 4 },
+    { 0x00000001u, 3 },
+    { 0x00000001u, 1 },
+    { 0x00000002u, 3 },
+    { 0x00000001u, 4 },
+    { 0x0000000du, 5 },
+    { 0x0000001du, 6 },
+    { 0x0000003du, 7 },
+    { 0x0000007du, 8 },
+    { 0x000000fcu, 9 },
+    { 0x000001fcu, 10 },
+    { 0x000003fcu, 11 },
+    { 0x000003f4u, 11 },
+    { 0x000007ebu, 12 },
+    { 0x00000feau, 13 },
+    { 0x00001feau, 14 },
+    { 0x00001fd6u, 14 },
+    { 0x00003fd0u, 15 },
+    { 0x00007fafu, 16 },
+    { 0x00007f43u, 16 },
+    { 0x0000feb9u, 17 },
+    { 0x0000fe83u, 17 },
+    { 0x0001feb7u, 18 },
+    { 0x0000fe81u, 17 },
+    { 0x0001fe89u, 18 },
+    { 0x0001fe8eu, 18 },
+    { 0x0001fe8fu, 18 },
+    { 0x0001fe8cu, 18 },
+    { 0x0001fe8du, 18 },
+    { 0x0001feb2u, 18 },
+    { 0x0001feb3u, 18 },
+    { 0x0001feb0u, 18 },
+    { 0x0001feb1u, 18 },
 };
 
-/* ICC cos(alpha) in Q30 */
-const int icc_cos_tab[8] PROGMEM = {
-    0x40000000,
-    0x3efbe321,
-    0x3d674023,
-    0x393e4b8b,
-    0x34e9515b,
-    0x2d413ccd,
-    0x1d033669,
-    0x00000000
+const PSHuffEntry ps_huff_iid_dt_fine[61] = {
+    { 0x00004ed4u, 16 },
+    { 0x00004ed5u, 16 },
+    { 0x00004eceu, 16 },
+    { 0x00004ecfu, 16 },
+    { 0x00004eccu, 16 },
+    { 0x00004ed6u, 16 },
+    { 0x00004ed8u, 16 },
+    { 0x00004f46u, 16 },
+    { 0x00004f60u, 16 },
+    { 0x00002718u, 15 },
+    { 0x00002719u, 15 },
+    { 0x00002764u, 15 },
+    { 0x00002765u, 15 },
+    { 0x0000276du, 15 },
+    { 0x000027b1u, 15 },
+    { 0x000013b7u, 14 },
+    { 0x000013d6u, 14 },
+    { 0x000009c7u, 13 },
+    { 0x000009e9u, 13 },
+    { 0x000009edu, 13 },
+    { 0x000004eeu, 12 },
+    { 0x000004f7u, 12 },
+    { 0x00000278u, 11 },
+    { 0x00000139u, 10 },
+    { 0x0000009au, 9 },
+    { 0x0000009fu, 9 },
+    { 0x00000020u, 7 },
+    { 0x00000011u, 6 },
+    { 0x0000000au, 5 },
+    { 0x00000003u, 3 },
+    { 0x00000001u, 1 },
+    { 0x00000000u, 2 },
+    { 0x0000000bu, 5 },
+    { 0x00000012u, 6 },
+    { 0x00000021u, 7 },
+    { 0x0000004cu, 8 },
+    { 0x0000009bu, 9 },
+    { 0x0000013au, 10 },
+    { 0x00000279u, 11 },
+    { 0x00000270u, 11 },
+    { 0x000004efu, 12 },
+    { 0x000004e2u, 12 },
+    { 0x000009eau, 13 },
+    { 0x000009d8u, 13 },
+    { 0x000013d7u, 14 },
+    { 0x000013d0u, 14 },
+    { 0x000027b2u, 15 },
+    { 0x000027a2u, 15 },
+    { 0x0000271au, 15 },
+    { 0x0000271bu, 15 },
+    { 0x00004f66u, 16 },
+    { 0x00004f67u, 16 },
+    { 0x00004f61u, 16 },
+    { 0x00004f47u, 16 },
+    { 0x00004ed9u, 16 },
+    { 0x00004ed7u, 16 },
+    { 0x00004ecdu, 16 },
+    { 0x00004ed2u, 16 },
+    { 0x00004ed3u, 16 },
+    { 0x00004ed0u, 16 },
+    { 0x00004ed1u, 16 },
 };
 
-/* ICC sin(alpha) in Q30 */
-const int icc_sin_tab[8] PROGMEM = {
-    0x00000000,
-    0x0b5bdf1d,
-    0x120b973c,
-    0x1c9f25c6,
-    0x24015d80,
-    0x2d413ccd,
-    0x390bd586,
-    0x40000000
+const PSHuffEntry ps_huff_iid_df[29] = {
+    { 0x0001fffbu, 17 },
+    { 0x0001fffcu, 17 },
+    { 0x0001fffdu, 17 },
+    { 0x0001fffau, 17 },
+    { 0x0000fffcu, 16 },
+    { 0x00007ffcu, 15 },
+    { 0x00001ffdu, 13 },
+    { 0x000003feu, 10 },
+    { 0x000001feu, 9 },
+    { 0x0000007eu, 7 },
+    { 0x0000003cu, 6 },
+    { 0x0000001du, 5 },
+    { 0x0000000du, 4 },
+    { 0x00000005u, 3 },
+    { 0x00000000u, 1 },
+    { 0x00000004u, 3 },
+    { 0x0000000cu, 4 },
+    { 0x0000001cu, 5 },
+    { 0x0000003du, 6 },
+    { 0x0000003eu, 6 },
+    { 0x000000feu, 8 },
+    { 0x000007feu, 11 },
+    { 0x00001ffcu, 13 },
+    { 0x00003ffcu, 14 },
+    { 0x00003ffdu, 14 },
+    { 0x00007ffdu, 15 },
+    { 0x0001fffeu, 17 },
+    { 0x0003fffeu, 18 },
+    { 0x0003ffffu, 18 },
 };
 
-/* Allpass filter fractional delay / feedback coefficients in Q30 */
-const int alpha_tab[8] PROGMEM = {
-    0x23d70a3d, /* 0.35 */
-    0x20000000, /* 0.30 */
-    0x1c28f5c3, /* 0.26 */
-    0x1851eb85, /* 0.22 */
-    0x147ae148, /* 0.18 */
-    0x10a3d70a, /* 0.14 */
-    0x0cccccccc, /* 0.10 */
-    0x08f5c28f  /* 0.06 */
+const PSHuffEntry ps_huff_iid_dt[29] = {
+    { 0x0007fff9u, 19 },
+    { 0x0007fffau, 19 },
+    { 0x0007fffbu, 19 },
+    { 0x000ffff8u, 20 },
+    { 0x000ffff9u, 20 },
+    { 0x000ffffau, 20 },
+    { 0x0001fffdu, 17 },
+    { 0x00007ffeu, 15 },
+    { 0x00000ffeu, 12 },
+    { 0x000003feu, 10 },
+    { 0x000000feu, 8 },
+    { 0x0000003eu, 6 },
+    { 0x0000000eu, 4 },
+    { 0x00000002u, 2 },
+    { 0x00000000u, 1 },
+    { 0x00000006u, 3 },
+    { 0x0000001eu, 5 },
+    { 0x0000007eu, 7 },
+    { 0x000001feu, 9 },
+    { 0x000007feu, 11 },
+    { 0x00001ffeu, 13 },
+    { 0x00003ffeu, 14 },
+    { 0x0001fffcu, 17 },
+    { 0x0007fff8u, 19 },
+    { 0x000ffffbu, 20 },
+    { 0x000ffffcu, 20 },
+    { 0x000ffffdu, 20 },
+    { 0x000ffffeu, 20 },
+    { 0x000fffffu, 20 },
 };
 
-/* Sub-QMF FIR filter coefficients p_8[13] in Q30 fixed-point */
-const int p8_13_20[7] PROGMEM = {
-    0x007a82bc, /* 0.0074608295 */
-    0x0174151f, /* 0.0227042095 */
-    0x02e90c8a, /* 0.0454686593 */
-    0x048259ca, /* 0.0704481023 */
-    0x05f03d29, /* 0.0927847422 */
-    0x06e6a17b, /* 0.1078233737 */
-    0x0739c36a  /* 0.1129202396 */
+const PSHuffEntry ps_huff_icc_df[15] = {
+    { 0x00003fffu, 14 },
+    { 0x00003ffeu, 14 },
+    { 0x00000ffeu, 12 },
+    { 0x000003feu, 10 },
+    { 0x0000007eu, 7 },
+    { 0x0000001eu, 5 },
+    { 0x00000006u, 3 },
+    { 0x00000000u, 1 },
+    { 0x00000002u, 2 },
+    { 0x0000000eu, 4 },
+    { 0x0000003eu, 6 },
+    { 0x000000feu, 8 },
+    { 0x000001feu, 9 },
+    { 0x000007feu, 11 },
+    { 0x00001ffeu, 13 },
 };
 
-/* Sub-QMF FIR filter coefficients p_4[13] in Q30 fixed-point */
-const int p4_13_20[7] PROGMEM = {
-    0x0002f232, /* 0.0001801856 */
-    0x002e23f0, /* 0.0028162232 */
-    0x0188686e, /* 0.0240108920 */
-    0x052d9a30, /* 0.0809149448 */
-    0x0b6863d0, /* 0.1782631558 */
-    0x1224f8d0, /* 0.2835081283 */
-    0x153ebce0  /* 0.3319525281 */
+const PSHuffEntry ps_huff_icc_dt[15] = {
+    { 0x00003ffeu, 14 },
+    { 0x00001ffeu, 13 },
+    { 0x000007feu, 11 },
+    { 0x000001feu, 9 },
+    { 0x0000007eu, 7 },
+    { 0x0000001eu, 5 },
+    { 0x00000006u, 3 },
+    { 0x00000000u, 1 },
+    { 0x00000002u, 2 },
+    { 0x0000000eu, 4 },
+    { 0x0000003eu, 6 },
+    { 0x000000feu, 8 },
+    { 0x000003feu, 10 },
+    { 0x00000ffeu, 12 },
+    { 0x00003fffu, 14 },
 };
 
-/* Sub-QMF FIR filter coefficients p_2[13] in Q30 fixed-point */
-const int p2_13_20[7] PROGMEM = {
-    0x032ad800, /* 0.0494802100 */
-    0x0155b000, /* 0.0208552100 */
-    0xfe97f400, /* -0.0219762100 */
-    0xfba7f000, /* -0.0678842100 */
-    0xfaf44800, /* -0.0789122100 */
-    0x02a7b800, /* 0.0414842100 */
-    0x11626000  /* 0.2716302100 */
+const PSHuffEntry ps_huff_ipd_df[8] = {
+    { 0x00000001u, 1 },
+    { 0x00000000u, 3 },
+    { 0x00000006u, 4 },
+    { 0x00000004u, 4 },
+    { 0x00000002u, 4 },
+    { 0x00000003u, 4 },
+    { 0x00000005u, 4 },
+    { 0x00000007u, 4 },
 };
 
-#endif /* defined(AAC_ENABLE_PS) && AAC_ENABLE_PS */
+const PSHuffEntry ps_huff_ipd_dt[8] = {
+    { 0x00000001u, 1 },
+    { 0x00000002u, 3 },
+    { 0x00000002u, 4 },
+    { 0x00000003u, 5 },
+    { 0x00000002u, 5 },
+    { 0x00000000u, 4 },
+    { 0x00000003u, 4 },
+    { 0x00000003u, 3 },
+};
+
+const PSHuffEntry ps_huff_opd_df[8] = {
+    { 0x00000001u, 1 },
+    { 0x00000001u, 3 },
+    { 0x00000006u, 4 },
+    { 0x00000004u, 4 },
+    { 0x0000000fu, 5 },
+    { 0x0000000eu, 5 },
+    { 0x00000005u, 4 },
+    { 0x00000000u, 3 },
+};
+
+const PSHuffEntry ps_huff_opd_dt[8] = {
+    { 0x00000001u, 1 },
+    { 0x00000002u, 3 },
+    { 0x00000001u, 4 },
+    { 0x00000007u, 5 },
+    { 0x00000006u, 5 },
+    { 0x00000000u, 4 },
+    { 0x00000002u, 4 },
+    { 0x00000003u, 3 },
+};
+
+const uint8_t order_ps_huff_iid_df_fine[61] = {
+    30, 29, 31, 28, 32, 27, 33, 26, 34, 25, 35, 24, 36, 37, 22, 38, 23, 40, 21, 39, 19, 41, 20, 18, 42, 16, 44, 17, 43, 15, 45, 13, 47, 14, 46, 9, 51, 11, 49, 12, 48, 4, 5, 2, 3, 8, 52, 6, 7, 55, 56, 53, 54, 59, 60, 57, 58, 0, 1, 10, 50
+};
+
+const uint8_t order_ps_huff_iid_dt_fine[61] = {
+    30, 31, 29, 28, 32, 27, 33, 26, 34, 35, 24, 36, 25, 23, 37, 39, 22, 38, 41, 20, 40, 21, 17, 43, 18, 42, 19, 15, 45, 16, 44, 9, 10, 48, 49, 11, 12, 13, 47, 14, 46, 4, 56, 2, 3, 59, 60, 57, 58, 0, 1, 5, 55, 6, 54, 7, 53, 8, 52, 50, 51
+};
+
+const uint8_t order_ps_huff_iid_df[29] = {
+    14, 15, 13, 16, 12, 17, 11, 10, 18, 19, 9, 20, 8, 7, 21, 22, 6, 23, 24, 5, 25, 4, 3, 0, 1, 2, 26, 27, 28
+};
+
+const uint8_t order_ps_huff_iid_dt[29] = {
+    14, 13, 15, 12, 16, 11, 17, 10, 18, 9, 19, 8, 20, 21, 7, 22, 6, 23, 0, 1, 2, 3, 4, 5, 24, 25, 26, 27, 28
+};
+
+const uint8_t order_ps_huff_icc_df[15] = {
+    7, 8, 6, 9, 5, 10, 4, 11, 12, 3, 13, 2, 14, 1, 0
+};
+
+const uint8_t order_ps_huff_icc_dt[15] = {
+    7, 8, 6, 9, 5, 10, 4, 11, 3, 12, 2, 13, 1, 0, 14
+};
+
+const uint8_t order_ps_huff_ipd_df[8] = {
+    0, 1, 4, 5, 3, 6, 2, 7
+};
+
+const uint8_t order_ps_huff_ipd_dt[8] = {
+    0, 1, 7, 5, 2, 6, 4, 3
+};
+
+const uint8_t order_ps_huff_opd_df[8] = {
+    0, 7, 1, 3, 6, 2, 5, 4
+};
+
+const uint8_t order_ps_huff_opd_dt[8] = {
+    0, 1, 7, 5, 2, 6, 4, 3
+};
+
+const PSHuffBook ps_books[PS_BOOK_COUNT] = {
+    { ps_huff_iid_df_fine, order_ps_huff_iid_df_fine, 30, { 0, 0, 1, 1, 3, 5, 7, 9, 11, 13, 14, 17, 20, 23, 25, 29, 31, 35, 41, 61, 61, 61 } },
+    { ps_huff_iid_dt_fine, order_ps_huff_iid_dt_fine, 30, { 0, 0, 1, 2, 3, 3, 5, 7, 9, 10, 13, 15, 18, 22, 27, 31, 41, 61, 61, 61, 61, 61 } },
+    { ps_huff_iid_df, order_ps_huff_iid_df, 14, { 0, 0, 1, 1, 3, 5, 7, 10, 11, 12, 13, 14, 15, 15, 17, 19, 21, 22, 27, 29, 29, 29 } },
+    { ps_huff_iid_dt, order_ps_huff_iid_dt, 14, { 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15, 15, 17, 17, 21, 29 } },
+    { ps_huff_icc_df, order_ps_huff_icc_df, 7, { 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 15, 15, 15, 15, 15, 15 } },
+    { ps_huff_icc_dt, order_ps_huff_icc_dt, 7, { 0, 0, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 15, 15, 15, 15, 15, 15, 15 } },
+    { ps_huff_ipd_df, order_ps_huff_ipd_df, 0, { 0, 0, 1, 1, 2, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 } },
+    { ps_huff_ipd_dt, order_ps_huff_ipd_dt, 0, { 0, 0, 1, 1, 3, 6, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 } },
+    { ps_huff_opd_df, order_ps_huff_opd_df, 0, { 0, 0, 1, 1, 3, 6, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 } },
+    { ps_huff_opd_dt, order_ps_huff_opd_dt, 0, { 0, 0, 1, 1, 3, 6, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8, 8 } },
+};

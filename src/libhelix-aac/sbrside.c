@@ -562,8 +562,7 @@ void UnpackSBRSingleChannel(BitStreamInfo *bsi, PSInfoSBR *psi, int chBase) {
 #if defined(AAC_ENABLE_PS) && AAC_ENABLE_PS && (!defined(AAC_ENABLE_MONO_DOWNMIX) || !AAC_ENABLE_MONO_DOWNMIX)
             if (ext_id == EXT_PS) {
                 psi->psUsed = 1;
-                DecodePSHeader(bsi, &psi->psData.hdr);
-                DecodePSDataPayload(bsi, &psi->psData);
+                ps_read_data(bsi, &psi->psState, (uint32_t)bitsLeft);
                 bitsLeft = 0;
             } else
 #endif

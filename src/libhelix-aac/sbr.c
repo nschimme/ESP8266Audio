@@ -409,47 +409,43 @@ int DecodeSBRData(AACDecInfo *aacDecInfo, int chBase, short *outbuf) {
 
 
 #if defined(AAC_ENABLE_PS) && AAC_ENABLE_PS
-            if (psi->psUsed && chBlock == 1) {
+            PSState *ps = &psi->psState;
+            if (psi->psUsed && chBlock == 1 && ps->start) {
                 /* Apply Parametric Stereo slot-by-slot without huge RAM allocation */
 #if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
                 qmfsBands = 32;
-                short *outL = outbuf;
-                short *outR = outbuf + 1;
-                int slot_L[64][2];
-                int slot_R[64][2];
-
-                for (l = 0; l < 32; l++) {
-                    ProcessPSSlot(&psi->psData, psi->XBuf[l + HF_ADJ], slot_L, slot_R, l);
-
-                    /* Synthesize Left channel QMF for slot l */
-                    QMFSynthesis(slot_L[0], psi->delayQMFS[0], &(psi->delayIdxQMFS[0]), qmfsBands, outL, 2);
-                    outL += 32 * 2;
-
-                    /* Synthesize Right channel QMF for slot l */
-                    QMFSynthesis(slot_R[0], psi->delayQMFS[1], &(psi->delayIdxQMFS[1]), qmfsBands, outR, 2);
-                    outR += 32 * 2;
-                }
-                break;
 #else
                 qmfsBands = sbrFreq->kStart + sbrFreq->numQMFBands;
+#endif
                 short *outL = outbuf;
                 short *outR = outbuf + 1;
                 int slot_L[64][2];
                 int slot_R[64][2];
 
+                ps_frame_begin(ps, sbrFreq->kStart + sbrFreq->numQMFBands);
+                for (l = 0; l < PS_IN_SLOTS; l++) {
+                    ps_frame_input(ps, l, psi->XBuf[l + HF_ADJ]);
+                }
                 for (l = 0; l < 32; l++) {
-                    ProcessPSSlot(&psi->psData, psi->XBuf[l + HF_ADJ], slot_L, slot_R, l);
+                    ps_slot(ps, l, psi->XBuf[l + HF_ADJ], slot_L, slot_R);
 
                     /* Synthesize Left channel QMF for slot l */
                     QMFSynthesis(slot_L[0], psi->delayQMFS[0], &(psi->delayIdxQMFS[0]), qmfsBands, outL, 2);
+#if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
+                    outL += 32 * 2;
+#else
                     outL += 64 * 2;
+#endif
 
                     /* Synthesize Right channel QMF for slot l */
                     QMFSynthesis(slot_R[0], psi->delayQMFS[1], &(psi->delayIdxQMFS[1]), qmfsBands, outR, 2);
+#if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
+                    outR += 32 * 2;
+#else
                     outR += 64 * 2;
+#endif
                 }
                 break;
-#endif
             }
 #endif
 
