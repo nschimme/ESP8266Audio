@@ -11,3 +11,4 @@ opus
 wav
 out*.wav
 *.wav
+*.dSYM

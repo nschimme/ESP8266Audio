@@ -344,13 +344,13 @@ void QMFAnalysisConv(int *cTab, int *delay, int dIdx, int *uBuf) {
                 output stored in int buffer of size 64*2 = 128
                   (zero-filled from XBuf[2*qmfaBands] to XBuf[127])
  **************************************************************************************/
-int QMFAnalysis(int *inbuf, int *delay, int *XBuf, int fBitsIn, int *delayIdx, int qmfaBands) {
+int QMFAnalysis(int *inbuf, int *delay, int *XBuf, int *tempQMF, int fBitsIn, int *delayIdx, int qmfaBands) {
     int n, y, shift, gbMask;
     int *delayPtr, *uBuf, *tBuf;
 
-    /* use XBuf[128] as temp buffer for reordering */
-    uBuf = XBuf;		/* first 64 samples */
-    tBuf = XBuf + 64;	/* second 64 samples */
+    /* use tempQMF[128] as temp buffer for reordering */
+    uBuf = tempQMF;	/* first 64 samples */
+    tBuf = tempQMF + 64;	/* second 64 samples */
 
     /*  overwrite oldest PCM with new PCM
         delay[n] has 1 GB after shifting (either << or >>)
@@ -402,7 +402,7 @@ int QMFAnalysis(int *inbuf, int *delay, int *XBuf, int fBitsIn, int *delayIdx, i
     }
 
     /* fill top section with zeros for HF generation */
-    for (; n < 64; n++) {
+    for (; n < QMFS_BANDS; n++) {
         XBuf[2 * n + 0] = 0;
         XBuf[2 * n + 1] = 0;
     }

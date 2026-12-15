@@ -294,7 +294,7 @@ void DecodeSBREnvelope(BitStreamInfo *bsi, PSInfoSBR *psi, SBRGrid *sbrGrid, SBR
             lastEnv = 0;    /* first frame */
         }
 
-        ASSERT(nBands <= MAX_QMF_BANDS);
+        ASSERT(nBands <= QMFS_MAX_BANDS);
 
         if (sbrChan->deltaFlagEnv[env] == 0) {
             /* delta coding in freq */

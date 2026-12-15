@@ -349,7 +349,7 @@ int DecodeSBRData(AACDecInfo *aacDecInfo, int chBase, short *outbuf) {
 
         /* restore delay buffers (could use ring buffer or keep in temp buffer for nChans == 1) */
         for (l = 0; l < HF_GEN; l++) {
-            for (k = 0; k < 64; k++) {
+            for (k = 0; k < QMFS_BANDS; k++) {
                 psi->XBuf[l][k][0] = psi->XBufDelay[chBase + ch][l][k][0];
                 psi->XBuf[l][k][1] = psi->XBufDelay[chBase + ch][l][k][1];
             }
@@ -358,7 +358,7 @@ int DecodeSBRData(AACDecInfo *aacDecInfo, int chBase, short *outbuf) {
         /* step 1 - analysis QMF */
         qmfaBands = sbrFreq->kStart;
         for (l = 0; l < 32; l++) {
-            gbMask = QMFAnalysis(inbuf + l * 32, psi->delayQMFA[chBase + ch], psi->XBuf[l + HF_GEN][0],
+            gbMask = QMFAnalysis(inbuf + l * 32, psi->delayQMFA[chBase + ch], psi->XBuf[l + HF_GEN][0], psi->tempQMF,
                                  aacDecInfo->rawSampleFBits, &(psi->delayIdxQMFA[chBase + ch]), qmfaBands);
 
             gbIdx = ((l + HF_GEN) >> 5) & 0x01;
@@ -424,8 +424,8 @@ int DecodeSBRData(AACDecInfo *aacDecInfo, int chBase, short *outbuf) {
 #endif
                 short *outL = outbuf;
                 short *outR = outbuf + 1;
-                int slot_L[64][2];
-                int slot_R[64][2];
+                int slot_L[QMFS_BANDS][2];
+                int slot_R[QMFS_BANDS][2];
 
                 ps_frame_begin(ps, sbrFreq->kStart + sbrFreq->numQMFBands);
                 for (l = 0; l < PS_IN_SLOTS; l++) {
@@ -439,7 +439,7 @@ int DecodeSBRData(AACDecInfo *aacDecInfo, int chBase, short *outbuf) {
 #if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
                     outL += 32 * 2;
 #else
-                    outL += 64 * 2;
+                    outL += QMFS_BANDS * 2;
 #endif
 
                     /* Synthesize Right channel QMF for slot l */
@@ -447,7 +447,7 @@ int DecodeSBRData(AACDecInfo *aacDecInfo, int chBase, short *outbuf) {
 #if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
                     outR += 32 * 2;
 #else
-                    outR += 64 * 2;
+                    outR += QMFS_BANDS * 2;
 #endif
                 }
                 break;
@@ -480,7 +480,7 @@ int DecodeSBRData(AACDecInfo *aacDecInfo, int chBase, short *outbuf) {
 
         /* save delay */
         for (l = 0; l < HF_GEN; l++) {
-            for (k = 0; k < 64; k++) {
+            for (k = 0; k < QMFS_BANDS; k++) {
                 psi->XBufDelay[chBase + ch][l][k][0] = psi->XBuf[l + 32][k][0];
                 psi->XBufDelay[chBase + ch][l][k][1] = psi->XBuf[l + 32][k][1];
             }

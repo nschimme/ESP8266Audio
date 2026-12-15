@@ -36,6 +36,9 @@
  * ***** END LICENSE BLOCK ***** */
 
 #include "ps.h"
+#if defined(ESP8266) || defined(ESP32)
+#include <pgmspace.h>
+#endif
 
 #include <stdbool.h>
 
@@ -46,8 +49,16 @@
 
 #if defined(ESP8266) || defined(ESP32)
 #define READ_TAB_INT(tab, idx) pgm_read_dword(&(tab)[idx])
+#define READ_TAB_LL(tab, idx) pgm_read_ll(&(tab)[idx])
+#define READ_TAB_BYTE(tab, idx) pgm_read_byte(&(tab)[idx])
+#define READ_TAB_INT_SINGLE(tab) pgm_read_dword(&(tab))
+#define READ_TAB_LL_SINGLE(tab) pgm_read_ll(&(tab))
 #else
 #define READ_TAB_INT(tab, idx) ((tab)[idx])
+#define READ_TAB_LL(tab, idx) ((tab)[idx])
+#define READ_TAB_BYTE(tab, idx) ((tab)[idx])
+#define READ_TAB_INT_SINGLE(tab) ((tab))
+#define READ_TAB_LL_SINGLE(tab) ((tab))
 #endif
 
 /* Fixed point multiply: Q31 * Q31 -> Q31 (both operands signed) */
@@ -70,7 +81,7 @@ static const int ps_nr_bands[2]        = { 71, 91 };
 static const int ps_decay_cutoff[2]    = { 10, 32 };
 static const int ps_nr_allpass[2]      = { 30, 50 };
 static const int ps_short_delay_band[2] = { 42, 62 };
-#define PS_DECAY_SLOPE_Q31 ps_decay_slope
+#define PS_DECAY_SLOPE_Q31 READ_TAB_INT_SINGLE(ps_decay_slope)
 
 static const uint8_t ps_nr_iidicc_par[6] = { 10, 20, 34, 10, 20, 34 };
 static const uint8_t ps_nr_ipdopd_par[6] = { 5, 11, 17, 5, 11, 17 };
@@ -92,7 +103,7 @@ static const int8_t ps_k_to_b_34[91] = {
 };
 
 /* The two-way split prototype (§8.6.4.3), Q2 = 2, 7 symmetric real taps. */
-static const int ps_g1_q2[7] = { 0, 40791184, 0, -156618971, 0, 657057638, 1073741824 };
+static const int ps_g1_q2[7] PROGMEM = { 0, 40791184, 0, -156618971, 0, 657057638, 1073741824 };
 
 /* Bitstream reader (§8.6.2) */
 
@@ -312,9 +323,9 @@ int ps_read_data(BitStreamInfo *bsi, PSState *ps, uint32_t bits_left)
 static void ps_split_slot(int out[][2], const int in[][2], const int f[][7][2], int bands)
 {
     for (int q = 0; q < bands; q++) {
-        int sr = q31_mul(f[q][6][0], in[6][0]), si = q31_mul(f[q][6][0], in[6][1]);
+        int sr = q31_mul(READ_TAB_INT(f[q][6], 0), in[6][0]), si = q31_mul(READ_TAB_INT(f[q][6], 0), in[6][1]);
         for (int j = 0; j < 6; j++) {
-            int fr = f[q][j][0], fi = f[q][j][1];
+            int fr = READ_TAB_INT(f[q][j], 0), fi = READ_TAB_INT(f[q][j], 1);
             int ar = in[j][0], ai = in[j][1], br = in[12 - j][0], bi = in[12 - j][1];
             sr += q31_mul(fr, ar + br) - q31_mul(fi, ai - bi);
             si += q31_mul(fr, ai + bi) + q31_mul(fi, ar - br);
@@ -328,11 +339,11 @@ static void ps_split_slot(int out[][2], const int in[][2], const int f[][7][2], 
    the two sub-bands are the center tap plus and minus the odd-tap sum. */
 static void ps_split2_slot(int out[2][2], const int in[][2], int reverse)
 {
-    int cr = q31_mul(ps_g1_q2[6], in[6][0]), ci = q31_mul(ps_g1_q2[6], in[6][1]);
+    int cr = q31_mul(READ_TAB_INT(ps_g1_q2, 6), in[6][0]), ci = q31_mul(READ_TAB_INT(ps_g1_q2, 6), in[6][1]);
     int sr = 0, si = 0;
     for (int j = 1; j < 6; j += 2) {
-        sr += q31_mul(ps_g1_q2[j], in[j][0] + in[12 - j][0]);
-        si += q31_mul(ps_g1_q2[j], in[j][1] + in[12 - j][1]);
+        sr += q31_mul(READ_TAB_INT(ps_g1_q2, j), in[j][0] + in[12 - j][0]);
+        si += q31_mul(READ_TAB_INT(ps_g1_q2, j), in[j][1] + in[12 - j][1]);
     }
     out[reverse][0] = cr + sr;   out[reverse][1] = ci + si;
     out[!reverse][0] = cr - sr;  out[!reverse][1] = ci - si;
@@ -349,7 +360,7 @@ static void ps_hybrid_analysis_slot(PSState *ps, int n, int out[PS_NR_BANDS][2],
         ps_split_slot(out + 20,    ps->in_buf[2] + n, ps_split4_g2, 4);
         ps_split_slot(out + 24,    ps->in_buf[3] + n, ps_split4_g2, 4);
         ps_split_slot(out + 28,    ps->in_buf[4] + n, ps_split4_g2, 4);
-        for (int k = 5; k < 64; k++) { out[k + 27][0] = X[k][0]; out[k + 27][1] = X[k][1]; }
+        for (int k = 5; k < QMFS_BANDS; k++) { out[k + 27][0] = X[k][0]; out[k + 27][1] = X[k][1]; }
     } else {
         /* QMF band 0 splits eight ways and the sub-bands merge to six in
            frequency order; bands 1 and 2 split two ways. */
@@ -363,7 +374,7 @@ static void ps_hybrid_analysis_slot(PSState *ps, int n, int out[PS_NR_BANDS][2],
         out[5][0] = t[3][0] + t[4][0]; out[5][1] = t[3][1] + t[4][1];
         ps_split2_slot(out + 6, ps->in_buf[1] + n, 1);
         ps_split2_slot(out + 8, ps->in_buf[2] + n, 0);
-        for (int k = 3; k < 64; k++) { out[k + 7][0] = X[k][0]; out[k + 7][1] = X[k][1]; }
+        for (int k = 3; k < QMFS_BANDS; k++) { out[k + 7][0] = X[k][0]; out[k + 7][1] = X[k][1]; }
     }
 }
 
@@ -379,14 +390,14 @@ static void ps_hybrid_synthesis_slot(const int in[PS_NR_BANDS][2], int out[64][2
             for (int q = 0; q < counts[b]; q++, k++) { sr += in[k][0]; si += in[k][1]; }
             out[b][0] = sr; out[b][1] = si;
         }
-        for (int b = 5; b < 64; b++) { out[b][0] = in[b + 27][0]; out[b][1] = in[b + 27][1]; }
+        for (int b = 5; b < QMFS_BANDS; b++) { out[b][0] = in[b + 27][0]; out[b][1] = in[b + 27][1]; }
     } else {
         int sr = 0, si = 0;
         for (int q = 0; q < 6; q++) { sr += in[q][0]; si += in[q][1]; }
         out[0][0] = sr; out[0][1] = si;
         out[1][0] = in[6][0] + in[7][0]; out[1][1] = in[6][1] + in[7][1];
         out[2][0] = in[8][0] + in[9][0]; out[2][1] = in[8][1] + in[9][1];
-        for (int b = 3; b < 64; b++) { out[b][0] = in[b + 7][0]; out[b][1] = in[b + 7][1]; }
+        for (int b = 3; b < QMFS_BANDS; b++) { out[b][0] = in[b + 7][0]; out[b][1] = in[b + 7][1]; }
     }
 }
 
@@ -402,12 +413,12 @@ static void ps_transient_gain_slot(PSState *ps, const int s[PS_NR_BANDS][2], int
         power[k_to_b[k]] += (long long)s[k][0] * s[k][0] + (long long)s[k][1] * s[k][1];
     for (int b = 0; b < ps_nr_par_bands[is34]; b++) {
         long long pw = power[b] >> 31;
-        long long peak = (ps->peak_decay_nrg[b] * (long long)ps_peak_decay) >> 31;
+        long long peak = (ps->peak_decay_nrg[b] * (long long)READ_TAB_INT_SINGLE(ps_peak_decay)) >> 31;
         if (peak < pw) peak = pw;
         ps->peak_decay_nrg[b] = peak;
-        ps->power_smooth[b] += q31_mul_ll((long long)ps_alpha, (pw - ps->power_smooth[b]));
-        ps->peak_decay_diff_smooth[b] += q31_mul_ll((long long)ps_alpha, (peak - pw - ps->peak_decay_diff_smooth[b]));
-        long long thr = (ps->peak_decay_diff_smooth[b] * ps_impact) >> 31;
+        ps->power_smooth[b] += q31_mul_ll((long long)READ_TAB_INT_SINGLE(ps_alpha), (pw - ps->power_smooth[b]));
+        ps->peak_decay_diff_smooth[b] += q31_mul_ll((long long)READ_TAB_INT_SINGLE(ps_alpha), (peak - pw - ps->peak_decay_diff_smooth[b]));
+        long long thr = (ps->peak_decay_diff_smooth[b] * READ_TAB_LL_SINGLE(ps_impact)) >> 31;
         if (thr > ps->power_smooth[b]) {
             long long pw2 = ps->power_smooth[b] >> 16;
             long long th2 = thr >> 16;
@@ -434,7 +445,7 @@ static void ps_decorrelate_slot(PSState *ps, const int s[PS_NR_BANDS][2], int d[
 
     int k = 0;
     for (; k < nr_allpass; k++) {
-        int slope = (1 << 31) - (ps_decay_slope * (k - ps_decay_cutoff[is34]));
+        int slope = (1 << 31) - (READ_TAB_INT_SINGLE(ps_decay_slope) * (k - ps_decay_cutoff[is34]));
         if (slope < 0) slope = 0;
         if (slope > (1 << 31)) slope = (1 << 31);
 
@@ -443,23 +454,23 @@ static void ps_decorrelate_slot(PSState *ps, const int s[PS_NR_BANDS][2], int d[
         int xr = in[0][0], xi = in[0][1];
         in[0][0] = in[1][0]; in[0][1] = in[1][1];
         in[1][0] = s[k][0];  in[1][1] = s[k][1];
-        const int *phi = ps_phi_fract[is34][k];
-        int ur = q31_mul(xr, phi[0]) - q31_mul(xi, phi[1]);
-        int ui = q31_mul(xr, phi[1]) + q31_mul(xi, phi[0]);
+        const int *phi = &ps_phi_fract[is34][k][0];
+        int ur = q31_mul(xr, READ_TAB_INT(phi, 0)) - q31_mul(xi, READ_TAB_INT(phi, 1));
+        int ui = q31_mul(xr, READ_TAB_INT(phi, 1)) + q31_mul(xi, READ_TAB_INT(phi, 0));
 
         int (*st)[2] = ps->dc_ap[k];
         for (int m = 0; m < 3; m++) {
-            int ag = q31_mul(ps_link_a[m], slope);
-            const int *q = ps_q_fract[is34][k][m];
+            int ag = q31_mul(READ_TAB_INT(ps_link_a, m), slope);
+            const int *q = &ps_q_fract[is34][k][m][0];
             int (*v)[2] = st + ps->ap_pos[m]; /* v(n - d_m) */
-            int tr = q31_mul(v[0][0], q[0]) - q31_mul(v[0][1], q[1]); /* Q v(n-d) */
-            int ti = q31_mul(v[0][0], q[1]) + q31_mul(v[0][1], q[0]);
+            int tr = q31_mul(v[0][0], READ_TAB_INT(q, 0)) - q31_mul(v[0][1], READ_TAB_INT(q, 1)); /* Q v(n-d) */
+            int ti = q31_mul(v[0][0], READ_TAB_INT(q, 1)) + q31_mul(v[0][1], READ_TAB_INT(q, 0));
             int vr = ur + q31_mul(ag, tr);   /* v(n) */
             int vi = ui + q31_mul(ag, ti);
             ur = tr - q31_mul(ag, vr);        /* link output */
             ui = ti - q31_mul(ag, vi);
             v[0][0] = vr; v[0][1] = vi;
-            st += ps_link_delay[m];
+            st += READ_TAB_INT(ps_link_delay, m);
         }
         int g = gain[k_to_b[k]];
         d[k][0] = q31_mul(g, ur);
@@ -475,7 +486,7 @@ static void ps_decorrelate_slot(PSState *ps, const int s[PS_NR_BANDS][2], int d[
         line[ps->dl_pos][0] = s[k][0];
         line[ps->dl_pos][1] = s[k][1];
     }
-    for (int m = 0; m < 3; m++) ps->ap_pos[m] = (uint8_t)((ps->ap_pos[m] + 1) % ps_link_delay[m]);
+    for (int m = 0; m < 3; m++) ps->ap_pos[m] = (uint8_t)((ps->ap_pos[m] + 1) % READ_TAB_INT(ps_link_delay, m));
     ps->dl_pos = (uint8_t)((ps->dl_pos + 1) % PS_MAX_DELAY);
 }
 
@@ -506,7 +517,7 @@ static int ps_band_sum_count(const int *src, int n_src, int src_layout, int dst_
             return (j >> 1) < n_src ? src[j >> 1] : 0;
         }
         int sum = 0, n = 0;
-        for (int i = ps_map_20_34_first[j]; i < ps_map_20_34_first[j] + ps_map_20_34_count[j]; i++)
+        for (int i = READ_TAB_BYTE(ps_map_20_34_first, j); i < READ_TAB_BYTE(ps_map_20_34_first, j) + READ_TAB_BYTE(ps_map_20_34_count, j); i++)
             if ((i >> 1) < n_src) { sum += src[i >> 1]; n++; }
         *count = n;
         return sum;
@@ -514,7 +525,7 @@ static int ps_band_sum_count(const int *src, int n_src, int src_layout, int dst_
     int sum = 0, n = 0;
     const uint8_t *mf = (src_layout == 34) ? ps_map_34_20_first : ps_map_20_34_first;
     const uint8_t *mc = (src_layout == 34) ? ps_map_34_20_count : ps_map_20_34_count;
-    for (int i = mf[j]; i < mf[j] + mc[j] && i < n_src; i++) { sum += src[i]; n++; }
+    for (int i = READ_TAB_BYTE(mf, j); i < READ_TAB_BYTE(mf, j) + READ_TAB_BYTE(mc, j) && i < n_src; i++) { sum += src[i]; n++; }
     *count = n;
     return sum;
 }
@@ -548,14 +559,14 @@ static long long ps_band_read_ll(const long long *src, int n_src, int src_layout
     if (src_layout == 10) {
         if (dst_layout == 20) return (j >> 1) < n_src ? src[j >> 1] : 0;
         long long sum = 0; int n = 0;
-        for (int i = ps_map_20_34_first[j]; i < ps_map_20_34_first[j] + ps_map_20_34_count[j]; i++)
+        for (int i = READ_TAB_BYTE(ps_map_20_34_first, j); i < READ_TAB_BYTE(ps_map_20_34_first, j) + READ_TAB_BYTE(ps_map_20_34_count, j); i++)
             if ((i >> 1) < n_src) { sum += src[i >> 1]; n++; }
         return n ? sum / n : 0;
     }
     const uint8_t *mf = (src_layout == 34) ? ps_map_34_20_first : ps_map_20_34_first;
     const uint8_t *mc = (src_layout == 34) ? ps_map_34_20_count : ps_map_20_34_count;
     long long sum = 0; int n = 0;
-    for (int i = mf[j]; i < mf[j] + mc[j] && i < n_src; i++) { sum += src[i]; n++; }
+    for (int i = READ_TAB_BYTE(mf, j); i < READ_TAB_BYTE(mf, j) + READ_TAB_BYTE(mc, j) && i < n_src; i++) { sum += src[i]; n++; }
     return n ? sum / n : 0;
 }
 
@@ -605,17 +616,17 @@ static void ps_mixing_matrices(PSState *ps)
             int icc = icc_m[e][b] & 7;
             if (iid < 0) iid = 0;
             if (iid > 45) iid = 45;
-            long long h[4] = { H_LUT[iid][icc][0], H_LUT[iid][icc][1], H_LUT[iid][icc][2], H_LUT[iid][icc][3] };
+            long long h[4] = { READ_TAB_LL(H_LUT[iid][icc], 0), READ_TAB_LL(H_LUT[iid][icc], 1), READ_TAB_LL(H_LUT[iid][icc], 2), READ_TAB_LL(H_LUT[iid][icc], 3) };
             long long hi[4] = { 0, 0, 0, 0 };
             if (ps->enable_ipdopd && b < ps_nr_ipdopd_bands[is34]) {
                 int opd = opd_m[e][b] & 7, ipd = ipd_m[e][b] & 7;
                 long long opd_re, opd_im, ipd_re, ipd_im;
                 int opd_idx = (int)ps->opd_hist[b] >> 3;
-                opd_re = ps_pd_smooth[opd_idx * 64 + ((int)ps->opd_hist[b] & 7) * 8 + opd][0];
-                opd_im = ps_pd_smooth[opd_idx * 64 + ((int)ps->opd_hist[b] & 7) * 8 + opd][1];
+                opd_re = READ_TAB_LL(ps_pd_smooth[opd_idx * 64 + ((int)ps->opd_hist[b] & 7) * 8 + opd], 0);
+                opd_im = READ_TAB_LL(ps_pd_smooth[opd_idx * 64 + ((int)ps->opd_hist[b] & 7) * 8 + opd], 1);
                 int ipd_idx = (int)ps->ipd_hist[b] >> 3;
-                ipd_re = ps_pd_smooth[ipd_idx * 64 + ((int)ps->ipd_hist[b] & 7) * 8 + ipd][0];
-                ipd_im = ps_pd_smooth[ipd_idx * 64 + ((int)ps->ipd_hist[b] & 7) * 8 + ipd][1];
+                ipd_re = READ_TAB_LL(ps_pd_smooth[ipd_idx * 64 + ((int)ps->ipd_hist[b] & 7) * 8 + ipd], 0);
+                ipd_im = READ_TAB_LL(ps_pd_smooth[ipd_idx * 64 + ((int)ps->ipd_hist[b] & 7) * 8 + ipd], 1);
                 ps->opd_hist[b] = (int8_t)(((ps->opd_hist[b] & 7) << 3) | opd);
                 ps->ipd_hist[b] = (int8_t)(((ps->ipd_hist[b] & 7) << 3) | ipd);
                 long long adj_re = q31_mul_ll(opd_re, ipd_re) + q31_mul_ll(opd_im, ipd_im);

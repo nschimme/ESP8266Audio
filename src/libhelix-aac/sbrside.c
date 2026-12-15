@@ -451,7 +451,7 @@ static void UnpackSinusoids(BitStreamInfo *bsi, int nHigh, int addHarmonicFlag, 
     }
 
     /* zero out unused bands */
-    for (; n < MAX_QMF_BANDS; n++) {
+    for (; n < QMFS_MAX_BANDS; n++) {
         addHarmonic[n] = 0;
     }
 }

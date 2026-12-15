@@ -44,6 +44,22 @@
  **************************************************************************************/
 
 #include "sbr.h"
+#if defined(ESP8266) || defined(ESP32)
+#include <pgmspace.h>
+#endif
+
+#if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
+/* use the single-rate (core-rate) tables when downsampled SBR is enabled */
+#define k0Tab k0TabCore
+#define k2Tab k2TabCore
+#define goalSBTab goalSBCoreTab
+#endif
+
+#if defined(ESP8266) || defined(ESP32)
+#define READ_TAB_BYTE(tab, idx) pgm_read_byte(&(tab)[idx])
+#else
+#define READ_TAB_BYTE(tab, idx) ((tab)[idx])
+#endif
 
 #if defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR
 
@@ -427,7 +443,7 @@ static int BuildPatches(unsigned char *patchNumSubbands, unsigned char *patchSta
     msb = k0;
     usb = kStart;
     numPatches = 0;
-    goalSB = goalSBTab[sampRateIdx];
+    goalSB = READ_TAB_BYTE(goalSBTab, sampRateIdx);
 
     if (nMaster == 0) {
         patchNumSubbands[0] = 0;
@@ -629,22 +645,22 @@ static int CalcFreqLimiter(unsigned char *freqLimiter, unsigned char *patchNumSu
 int CalcFreqTables(SBRHeader *sbrHdr, SBRFreq *sbrFreq, int sampRateIdx) {
     int k, k0, k2;
 
-    k0 = k0Tab[sampRateIdx][sbrHdr->startFreq];
+    k0 = READ_TAB_BYTE(k0Tab[sampRateIdx], sbrHdr->startFreq);
 
     if (sbrHdr->stopFreq == 14) {
         k2 = 2 * k0;
     } else if (sbrHdr->stopFreq == 15) {
         k2 = 3 * k0;
     } else {
-        k2 = k2Tab[sampRateIdx][sbrHdr->stopFreq];
+        k2 = READ_TAB_BYTE(k2Tab[sampRateIdx], sbrHdr->stopFreq);
     }
-    if (k2 > 64) {
-        k2 = 64;
+    if (k2 > QMFS_BANDS) {
+        k2 = QMFS_BANDS;
     }
 
     /*  the header fields are untrusted: every table below is sized for the
         ranges the spec allows (4.6.18.3.6) */
-    if (k2 <= k0 || k2 - k0 > MAX_QMF_BANDS) {
+    if (k2 <= k0 || k2 - k0 > QMFS_MAX_BANDS) {
         return -1;
     }
 
@@ -655,7 +671,7 @@ int CalcFreqTables(SBRHeader *sbrHdr, SBRFreq *sbrFreq, int sampRateIdx) {
         sbrFreq->nMaster = CalcFreqMaster(sbrFreq->freqMaster, sbrHdr->freqScale, sbrHdr->alterScale, k0, k2);
     }
 
-    if (sbrFreq->nMaster < 1 || sbrFreq->nMaster > MAX_QMF_BANDS || sbrHdr->crossOverBand >= sbrFreq->nMaster) {
+    if (sbrFreq->nMaster < 1 || sbrFreq->nMaster > QMFS_MAX_BANDS || sbrHdr->crossOverBand >= sbrFreq->nMaster) {
         return -1;
     }
 
@@ -670,7 +686,7 @@ int CalcFreqTables(SBRHeader *sbrHdr, SBRFreq *sbrFreq, int sampRateIdx) {
     sbrFreq->nHigh = CalcFreqHigh(sbrFreq->freqHigh, sbrFreq->freqMaster, sbrFreq->nMaster, sbrHdr->crossOverBand);
     sbrFreq->numQMFBands = sbrFreq->freqHigh[sbrFreq->nHigh] - sbrFreq->freqHigh[0];
     sbrFreq->kStart = sbrFreq->freqHigh[0];
-    if (sbrFreq->numQMFBands < 1 || sbrFreq->kStart > 32 || sbrFreq->kStart + sbrFreq->numQMFBands > 64) {
+    if (sbrFreq->numQMFBands < 1 || sbrFreq->kStart > 32 || sbrFreq->kStart + sbrFreq->numQMFBands > QMFS_BANDS) {
         return -1;
     }
 
