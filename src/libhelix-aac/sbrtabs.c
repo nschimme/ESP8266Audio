@@ -46,6 +46,8 @@
 
 #include "sbr.h"
 
+#if defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR
+
 #if defined(PICO_RP2040) || defined(PICO_RP2350)
 #define DPROGMEM __attribute__(( section(".time_critical.data") ))
 #else
@@ -55,7 +57,7 @@
 /*  k0Tab[sampRateIdx][k] = k0 = startMin + offset(bs_start_freq) for given sample rate (4.6.18.3.2.1)
     downsampled (single-rate) SBR not currently supported
 */
-const unsigned char k0Tab[NUM_SAMPLE_RATES_SBR][16] = {
+const unsigned char k0Tab[NUM_SAMPLE_RATES_SBR][16] PROGMEM = {
     {  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 16, 18, 20, 23, 27, 31 }, /* 96 kHz */
     {  5,  6,  7,  8,  9, 10, 11, 12, 13, 14, 16, 18, 20, 23, 27, 31 }, /* 88 kHz */
     {  6,  8,  9, 10, 11, 12, 13, 14, 15, 16, 17, 19, 21, 23, 26, 30 }, /* 64 kHz */
@@ -71,7 +73,7 @@ const unsigned char k0Tab[NUM_SAMPLE_RATES_SBR][16] = {
     generated with Matlab script calc_stopvec.m
     downsampled (single-rate) SBR not currently supported
 */
-const unsigned char k2Tab[NUM_SAMPLE_RATES_SBR][14] = {
+const unsigned char k2Tab[NUM_SAMPLE_RATES_SBR][14] PROGMEM = {
     { 13, 15, 17, 19, 21, 24, 27, 31, 35, 39, 44, 50, 57, 64 }, /* 96 kHz */
     { 15, 17, 19, 21, 23, 26, 29, 33, 37, 41, 46, 51, 57, 64 }, /* 88 kHz */
     { 20, 22, 24, 26, 28, 31, 34, 37, 41, 45, 49, 54, 59, 64 }, /* 64 kHz */
@@ -86,7 +88,7 @@ const unsigned char k2Tab[NUM_SAMPLE_RATES_SBR][14] = {
 /*  NINT(2.048E6 / Fs) (figure 4.47)
     downsampled (single-rate) SBR not currently supported
 */
-const unsigned char goalSBTab[NUM_SAMPLE_RATES_SBR] = {
+const unsigned char goalSBTab[NUM_SAMPLE_RATES_SBR] PROGMEM = {
     21, 23, 32, 43, 46, 64, 85, 93, 128
 };
 
@@ -409,3 +411,5 @@ const int noiseTab[512 * 2] PROGMEM = {
     0x819673b6, 0x69545dac, 0x6feaa230, 0x726e6d3f, 0x886ebdfe, 0x34f5730a, 0x7af63ba2, 0x77307bbf,
     0x7cd80630, 0x6e45efe0, 0x7f8ad7eb, 0x59d7df99, 0x86c70946, 0xda233629, 0x753f6cbf, 0x825eeb40,
 };
+
+#endif /* defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR */

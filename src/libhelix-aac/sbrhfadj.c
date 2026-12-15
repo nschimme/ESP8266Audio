@@ -44,6 +44,9 @@
  **************************************************************************************/
 
 #include "sbr.h"
+
+#if defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR
+
 #include "assembly.h"
 
 /* invBandTab[i] = 1.0 / (i + 1), Q31 */
@@ -101,7 +104,7 @@ static void EstimateEnvelope(PSInfoSBR *psi, SBRHeader *sbrHdr, SBRGrid *sbrGrid
             for (i = iStart; i < iEnd; i++) {
                 /* scale to int before calculating power (precision not critical, and avoids overflow) */
                 xre = (*XBuf) >> FBITS_OUT_QMFA;	XBuf += 1;
-                xim = (*XBuf) >> FBITS_OUT_QMFA;	XBuf += (2 * 64 - 1);
+                xim = (*XBuf) >> FBITS_OUT_QMFA;	XBuf += (2 * QMFS_BANDS - 1);
                 eCurr.w64 = MADD64(eCurr.w64, xre, xre);
                 eCurr.w64 = MADD64(eCurr.w64, xim, xim);
             }
@@ -848,7 +851,7 @@ void AdjustHighFreq(PSInfoSBR *psi, SBRHeader *sbrHdr, SBRGrid *sbrGrid, SBRFreq
     for (i = 0; i < sbrFreq->freqLimiter[0] + sbrFreq->kStart; i++) {
         sbrChan->addHarmonic[0][i] = 0;
     }
-    for (i = sbrFreq->freqLimiter[sbrFreq->nLimiter] + sbrFreq->kStart; i < 64; i++) {
+    for (i = sbrFreq->freqLimiter[sbrFreq->nLimiter] + sbrFreq->kStart; i < QMFS_BANDS; i++) {
         sbrChan->addHarmonic[0][i] = 0;
     }
     sbrChan->addHarmonicFlag[0] = sbrChan->addHarmonicFlag[1];
@@ -860,3 +863,5 @@ void AdjustHighFreq(PSInfoSBR *psi, SBRHeader *sbrHdr, SBRGrid *sbrGrid, SBRFreq
         sbrChan->laPrev = -1;
     }
 }
+
+#endif /* defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR */

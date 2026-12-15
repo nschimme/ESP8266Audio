@@ -44,6 +44,9 @@
  **************************************************************************************/
 
 #include "sbr.h"
+
+#if defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR
+
 #include "assembly.h"
 
 #define FBITS_LPCOEFS	29	/* Q29 for range of (-4, 4) */
@@ -88,10 +91,10 @@ void CVKernel1(int *XBuf, int *accBuf) {
 
     x0re = XBuf[0];
     x0im = XBuf[1];
-    XBuf += (2 * 64);
+    XBuf += (2 * QMFS_BANDS);
     x1re = XBuf[0];
     x1im = XBuf[1];
-    XBuf += (2 * 64);
+    XBuf += (2 * QMFS_BANDS);
 
     p01re.w64 = p01im.w64 = 0;
     p12re.w64 = p12im.w64 = 0;
@@ -118,7 +121,7 @@ void CVKernel1(int *XBuf, int *accBuf) {
         p11re.w64 = MADD64(p11re.w64,  x0re, x0re);
         p11re.w64 = MADD64(p11re.w64,  x0im, x0im);
 
-        XBuf += (2 * 64);
+        XBuf += (2 * QMFS_BANDS);
     }
     /* these can be derived by slight changes to account for boundary conditions */
     p12re.w64 += p01re.w64;
@@ -249,10 +252,10 @@ void CVKernel2(int *XBuf, int *accBuf) {
 
     x0re = XBuf[0];
     x0im = XBuf[1];
-    XBuf += (2 * 64);
+    XBuf += (2 * QMFS_BANDS);
     x1re = XBuf[0];
     x1im = XBuf[1];
-    XBuf += (2 * 64);
+    XBuf += (2 * QMFS_BANDS);
 
     for (n = (NUM_TIME_SLOTS * SAMPLES_PER_SLOT + 6); n != 0; n--) {
         /* 6 input, 2*2 acc, 1 ptr, 1 loop counter = 12 registers (use same for x0im, -x0im) */
@@ -268,7 +271,7 @@ void CVKernel2(int *XBuf, int *accBuf) {
         x0im = x1im;
         x1re = x2re;
         x1im = x2im;
-        XBuf += (2 * 64);
+        XBuf += (2 * QMFS_BANDS);
     }
 
     accBuf[0] = p02re.r.lo32;
@@ -371,9 +374,9 @@ static void CalcLPCoefs(int *XBuf, int *a0re, int *a0im, int *a1re, int *a1im, i
         nd = 3 - gb;
         for (n1 = (NUM_TIME_SLOTS * SAMPLES_PER_SLOT + 6 + 2); n1 != 0; n1--) {
             XBuf[0] >>= nd;	XBuf[1] >>= nd;
-            XBuf += (2 * 64);
+            XBuf += (2 * QMFS_BANDS);
         }
-        XBuf -= (2 * 64 * (NUM_TIME_SLOTS * SAMPLES_PER_SLOT + 6 + 2));
+        XBuf -= (2 * QMFS_BANDS * (NUM_TIME_SLOTS * SAMPLES_PER_SLOT + 6 + 2));
     }
 
     /* calculate covariance elements */
@@ -470,10 +473,12 @@ static void CalcLPCoefs(int *XBuf, int *a0re, int *a0im, int *a1re, int *a1im, i
         nd = 3 - gb;
         for (n1 = (NUM_TIME_SLOTS * SAMPLES_PER_SLOT + 6 + 2); n1 != 0; n1--) {
             XBuf[0] <<= nd;	XBuf[1] <<= nd;
-            XBuf += (2 * 64);
+            XBuf += (2 * QMFS_BANDS);
         }
     }
 }
+
+#endif /* defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR */
 
 /**************************************************************************************
     Function:    GenerateHighFreq
@@ -559,11 +564,11 @@ void GenerateHighFreq(PSInfoSBR *psi, SBRGrid *sbrGrid, SBRFreq *sbrFreq, SBRCha
 
                 x2re = XBufLo[0];	/* RE{XBuf[n-2]} */
                 x2im = XBufLo[1];	/* IM{XBuf[n-2]} */
-                XBufLo += (64 * 2);
+                XBufLo += (QMFS_BANDS * 2);
 
                 x1re = XBufLo[0];	/* RE{XBuf[n-1]} */
                 x1im = XBufLo[1];	/* IM{XBuf[n-1]} */
-                XBufLo += (64 * 2);
+                XBufLo += (QMFS_BANDS * 2);
 
                 for (i = iStart; i < iEnd; i++) {
                     /*  a0re/im, a1re/im are Q28 with at least 1 GB,
@@ -578,7 +583,7 @@ void GenerateHighFreq(PSInfoSBR *psi, SBRGrid *sbrGrid, SBRFreq *sbrFreq, SBRCha
                     ACCim += MULSHIFT32(x1re, a0im) + MULSHIFT32(x1im, a0re);
                     x1re = XBufLo[0];	/* RE{XBuf[n]} */
                     x1im = XBufLo[1];	/* IM{XBuf[n]} */
-                    XBufLo += (64 * 2);
+                    XBufLo += (QMFS_BANDS * 2);
 
                     /* lost 4 fbits when scaling by a0re/im, a1re/im (Q28) */
                     CLIP_2N_SHIFT30(ACCre, 4);
@@ -588,7 +593,7 @@ void GenerateHighFreq(PSInfoSBR *psi, SBRGrid *sbrGrid, SBRFreq *sbrFreq, SBRCha
 
                     XBufHi[0] = ACCre;
                     XBufHi[1] = ACCim;
-                    XBufHi += (64 * 2);
+                    XBufHi += (QMFS_BANDS * 2);
 
                     /* update guard bit masks */
                     gbMask  = FASTABS(ACCre);
@@ -601,8 +606,8 @@ void GenerateHighFreq(PSInfoSBR *psi, SBRGrid *sbrGrid, SBRFreq *sbrFreq, SBRCha
                 for (i = iStart; i < iEnd; i++) {
                     XBufHi[0] = XBufLo[0];
                     XBufHi[1] = XBufLo[1];
-                    XBufLo += (64 * 2);
-                    XBufHi += (64 * 2);
+                    XBufLo += (QMFS_BANDS * 2);
+                    XBufHi += (QMFS_BANDS * 2);
                 }
             }
             k++;	/* high QMF band */

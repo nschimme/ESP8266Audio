@@ -44,6 +44,9 @@
  **************************************************************************************/
 
 #include "sbr.h"
+
+#if defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR
+
 #include "assembly.h"
 
 /*  PreMultiply64() table
@@ -341,13 +344,13 @@ void QMFAnalysisConv(int *cTab, int *delay, int dIdx, int *uBuf) {
                 output stored in int buffer of size 64*2 = 128
                   (zero-filled from XBuf[2*qmfaBands] to XBuf[127])
  **************************************************************************************/
-int QMFAnalysis(int *inbuf, int *delay, int *XBuf, int fBitsIn, int *delayIdx, int qmfaBands) {
+int QMFAnalysis(int *inbuf, int *delay, int *XBuf, int *tempQMF, int fBitsIn, int *delayIdx, int qmfaBands) {
     int n, y, shift, gbMask;
     int *delayPtr, *uBuf, *tBuf;
 
-    /* use XBuf[128] as temp buffer for reordering */
-    uBuf = XBuf;		/* first 64 samples */
-    tBuf = XBuf + 64;	/* second 64 samples */
+    /* use tempQMF[128] as temp buffer for reordering */
+    uBuf = tempQMF;	/* first 64 samples */
+    tBuf = tempQMF + 64;	/* second 64 samples */
 
     /*  overwrite oldest PCM with new PCM
         delay[n] has 1 GB after shifting (either << or >>)
@@ -399,7 +402,7 @@ int QMFAnalysis(int *inbuf, int *delay, int *XBuf, int fBitsIn, int *delayIdx, i
     }
 
     /* fill top section with zeros for HF generation */
-    for (; n < 64; n++) {
+    for (; n < QMFS_BANDS; n++) {
         XBuf[2 * n + 0] = 0;
         XBuf[2 * n + 1] = 0;
     }
@@ -432,12 +435,7 @@ int QMFAnalysis(int *inbuf, int *delay, int *XBuf, int fBitsIn, int *delayIdx, i
     Notes:       this is carefully written to be efficient on ARM
                 use the assembly code version in sbrqmfsk.s when building for ARM!
  **************************************************************************************/
-#if 0 //(defined (__arm) && defined (__ARMCC_VERSION)) || (defined (_WIN32) && defined (_WIN32_WCE) && defined (ARM)) || (defined(__GNUC__) && defined(__arm__))
-#ifdef __cplusplus
-extern "C"
-#endif
-void QMFSynthesisConv(int *cPtr, int *delay, int dIdx, short *outbuf, int nChans);
-#else
+#if (!defined(AAC_ENABLE_SBR_DOWNSAMPLED) || !AAC_ENABLE_SBR_DOWNSAMPLED)
 void QMFSynthesisConv(int *cPtr, int *delay, int dIdx, short *outbuf, int nChans) {
     int k, dOff0, dOff1;
     U64 sum64;
@@ -488,7 +486,6 @@ void QMFSynthesisConv(int *cPtr, int *delay, int dIdx, short *outbuf, int nChans
         outbuf += nChans;
     }
 }
-#endif
 
 /**************************************************************************************
     Function:    QMFSynthesis
@@ -581,3 +578,77 @@ void QMFSynthesis(int *inbuf, int *delay, int *delayIdx, int qmfsBands, short *o
 
     *delayIdx = (*delayIdx == NUM_QMF_DELAY_BUFS - 1 ? 0 : *delayIdx + 1);
 }
+#else
+static void QMFSynthesis32Conv(int *cPtr, int *delay, int dIdx, short *outbuf, int nChans) {
+    int k, dOff0, dOff1;
+    U64 sum64;
+
+    dOff0 = dIdx * 64;
+    dOff1 = dOff0 - 1;
+    if (dOff1 < 0) {
+        dOff1 += 640;
+    }
+
+    for (k = 0; k <= 31; k++) {
+        sum64.w64 = 0;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff0]); dOff0 -= 128; if (dOff0 < 0) dOff0 += 640;
+        sum64.w64 = MADD64(sum64.w64, *cPtr++, delay[dOff1]); dOff1 -= 128; if (dOff1 < 0) dOff1 += 640;
+
+        dOff0++;
+        dOff1--;
+        *outbuf = CLIPTOSHORT((sum64.r.hi32 + RND_VAL) >> FBITS_OUT_QMFS);
+        outbuf += nChans;
+    }
+}
+
+void QMFSynthesis(int *inbuf, int *delay, int *delayIdx, int qmfsBands, short *outbuf, int nChans) {
+    int n, a0, a1, b0, b1, dOff0, dOff1, dIdx;
+    int *tBufLo, *tBufHi;
+
+    dIdx = *delayIdx;
+    tBufLo = delay + dIdx * 64 + 0;
+    tBufHi = delay + dIdx * 64 + 63;
+
+    for (n = 0; n < ((qmfsBands > 32 ? 32 : qmfsBands) >> 1); n++) {
+        a0 = *inbuf++; b0 = *inbuf++;
+        a1 = *inbuf++; b1 = *inbuf++;
+        *tBufLo++ = a0; *tBufLo++ = a1;
+        *tBufHi-- = b0; *tBufHi-- = b1;
+    }
+    for (; n < 16; n++) {
+        *tBufLo++ = 0; *tBufHi-- = 0;
+        *tBufLo++ = 0; *tBufHi-- = 0;
+    }
+
+    tBufLo = delay + dIdx * 64 + 0;
+    tBufHi = delay + dIdx * 64 + 32;
+
+    PreMultiply64(tBufLo);
+    FFT32C(tBufLo);
+    PostMultiply64(tBufLo, 32);
+
+    dOff0 = dIdx * 64;
+    dOff1 = dIdx * 64 + 32;
+    for (n = 16; n != 0; n--) {
+        a0 = (*tBufLo++); a1 = (*tBufLo++);
+        b0 = (*tBufHi++); b1 = -(*tBufHi++);
+        delay[dOff0++] = (b0 - a0);
+        delay[dOff0++] = (b1 - a1);
+        delay[dOff1++] = (b0 + a0);
+        delay[dOff1++] = (b1 + a1);
+    }
+
+    QMFSynthesis32Conv((int *)cTabS, delay, dIdx, outbuf, nChans);
+    *delayIdx = (*delayIdx == NUM_QMF_DELAY_BUFS - 1 ? 0 : *delayIdx + 1);
+}
+#endif
+
+#endif /* defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR */

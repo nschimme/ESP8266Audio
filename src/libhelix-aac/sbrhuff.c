@@ -45,6 +45,9 @@
  **************************************************************************************/
 
 #include "sbr.h"
+
+#if defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR
+
 #include "assembly.h"
 
 /**************************************************************************************
@@ -291,7 +294,7 @@ void DecodeSBREnvelope(BitStreamInfo *bsi, PSInfoSBR *psi, SBRGrid *sbrGrid, SBR
             lastEnv = 0;    /* first frame */
         }
 
-        ASSERT(nBands <= MAX_QMF_BANDS);
+        ASSERT(nBands <= QMFS_MAX_BANDS);
 
         if (sbrChan->deltaFlagEnv[env] == 0) {
             /* delta coding in freq */
@@ -453,6 +456,8 @@ void UncoupleSBREnvelope(PSInfoSBR *psi, SBRGrid *sbrGrid, SBRFreq *sbrFreq, SBR
         }
     }
 }
+
+#endif /* defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR */
 
 /**************************************************************************************
     Function:    UncoupleSBRNoise

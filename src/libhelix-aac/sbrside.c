@@ -45,6 +45,8 @@
 
 #include "sbr.h"
 
+#if defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR
+
 /**************************************************************************************
     Function:    GetSampRateIdx
 
@@ -449,7 +451,7 @@ static void UnpackSinusoids(BitStreamInfo *bsi, int nHigh, int addHarmonicFlag, 
     }
 
     /* zero out unused bands */
-    for (; n < MAX_QMF_BANDS; n++) {
+    for (; n < QMFS_MAX_BANDS; n++) {
         addHarmonic[n] = 0;
     }
 }
@@ -555,8 +557,26 @@ void UnpackSBRSingleChannel(BitStreamInfo *bsi, PSInfoSBR *psi, int chBase) {
 
         /* get ID, unpack extension info, do whatever is necessary with it... */
         while (bitsLeft > 0) {
-            GetBits(bsi, 8);
-            bitsLeft -= 8;
+            int ext_id = GetBits(bsi, 2);
+            bitsLeft -= 2;
+#if defined(AAC_ENABLE_PS) && AAC_ENABLE_PS && (!defined(AAC_ENABLE_MONO_DOWNMIX) || !AAC_ENABLE_MONO_DOWNMIX)
+            if (ext_id == EXT_PS) {
+                psi->psUsed = 1;
+                ps_read_data(bsi, &psi->psState, (uint32_t)bitsLeft);
+                bitsLeft = 0;
+            } else
+#endif
+            {
+                (void)ext_id;
+                while (bitsLeft >= 8) {
+                    GetBits(bsi, 8);
+                    bitsLeft -= 8;
+                }
+                if (bitsLeft > 0) {
+                    GetBits(bsi, bitsLeft);
+                    bitsLeft = 0;
+                }
+            }
         }
     }
 }
@@ -645,3 +665,5 @@ void UnpackSBRChannelPair(BitStreamInfo *bsi, PSInfoSBR *psi, int chBase) {
         }
     }
 }
+
+#endif /* defined(AAC_ENABLE_SBR) && AAC_ENABLE_SBR */

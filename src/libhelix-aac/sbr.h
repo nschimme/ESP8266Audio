@@ -48,6 +48,9 @@
 
 #include "aaccommon.h"
 #include "bitstream.h"
+#if defined(AAC_ENABLE_PS) && AAC_ENABLE_PS
+#include "ps.h"
+#endif
 
 #ifndef ASSERT
 #if defined(_WIN32) && defined(_M_IX86) && (defined (_DEBUG) || defined (REL_ENABLE_ASSERTS))
@@ -67,7 +70,7 @@
 
 #define NUM_TIME_SLOTS			16
 #define SAMPLES_PER_SLOT		2	/* RATE in spec */
-#define NUM_SAMPLE_RATES_SBR	9	/* downsampled (single-rate) mode unsupported, so only use Fs_sbr >= 16 kHz */
+#define NUM_SAMPLE_RATES_SBR	9	/* only use Fs_sbr >= 16 kHz */
 
 #define MAX_NUM_ENV					5
 #define MAX_NUM_NOISE_FLOORS		2
@@ -97,9 +100,24 @@
 #define FBITS_QLIM_BOOST	14
 
 #define MAX_HUFF_BITS		20
+#if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
+#define QMFS_BANDS	32
+#else
+#define QMFS_BANDS	64
+#endif
+#if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
+#define QMFS_MAX_BANDS	32
+#else
+#define QMFS_MAX_BANDS	MAX_QMF_BANDS
+#endif
+
 #define NUM_QMF_DELAY_BUFS	10
 #define DELAY_SAMPS_QMFA	(NUM_QMF_DELAY_BUFS * 32)
+#if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
+#define DELAY_SAMPS_QMFS	(NUM_QMF_DELAY_BUFS * 64)
+#else
 #define DELAY_SAMPS_QMFS	(NUM_QMF_DELAY_BUFS * 128)
+#endif
 
 /* additional external symbols to name-mangle for static linking */
 #define FFT32C							STATNAME(FFT32C)
@@ -177,6 +195,8 @@ enum {
     HuffTabSBR_fNoise30b = 7
 };
 
+#ifndef _HUFFINFO_DEFINED
+#define _HUFFINFO_DEFINED
 typedef struct _HuffInfo {
     int maxBits;							/* number of bits in longest codeword */
 #ifdef ESP8266
@@ -186,6 +206,7 @@ typedef struct _HuffInfo {
 #endif
     int offset;								/* offset into symbol table */
 } HuffInfo;
+#endif
 
 /* need one SBRHeader per element (SCE/CPE), updated only on new header */
 typedef struct _SBRHeader {
@@ -240,11 +261,11 @@ typedef struct _SBRFreq {
     int                   kStartPrev;
     int                   numQMFBandsPrev;
 
-    unsigned char         freqMaster[MAX_QMF_BANDS + 1];	/* not necessary to save this  after derived tables are generated */
-    unsigned char         freqHigh[MAX_QMF_BANDS + 1];
-    unsigned char         freqLow[MAX_QMF_BANDS / 2 + 1];	/* nLow = nHigh - (nHigh >> 1) */
+    unsigned char         freqMaster[QMFS_MAX_BANDS + 1];	/* not necessary to save this  after derived tables are generated */
+    unsigned char         freqHigh[QMFS_MAX_BANDS + 1];
+    unsigned char         freqLow[QMFS_MAX_BANDS / 2 + 1];	/* nLow = nHigh - (nHigh >> 1) */
     unsigned char         freqNoise[MAX_NUM_NOISE_FLOOR_BANDS + 1];
-    unsigned char         freqLimiter[MAX_QMF_BANDS / 2 + MAX_NUM_PATCHES];		/* max (intermediate) size = nLow + numPatches - 1 */
+    unsigned char         freqLimiter[QMFS_MAX_BANDS / 2 + MAX_NUM_PATCHES];		/* max (intermediate) size = nLow + numPatches - 1 */
 
     unsigned char         numPatches;
     unsigned char         patchNumSubbands[MAX_NUM_PATCHES + 1];
@@ -256,13 +277,13 @@ typedef struct _SBRChan {
     unsigned char         deltaFlagEnv[MAX_NUM_ENV];
     unsigned char         deltaFlagNoise[MAX_NUM_NOISE_FLOORS];
 
-    signed char           envDataQuant[MAX_NUM_ENV][MAX_QMF_BANDS];		/* range = [0, 127] */
+    signed char           envDataQuant[MAX_NUM_ENV][QMFS_MAX_BANDS];		/* range = [0, 127] */
     signed char           noiseDataQuant[MAX_NUM_NOISE_FLOORS][MAX_NUM_NOISE_FLOOR_BANDS];
 
     unsigned char         invfMode[2][MAX_NUM_NOISE_FLOOR_BANDS];	/* invfMode[0/1][band] = prev/curr */
     int                   chirpFact[MAX_NUM_NOISE_FLOOR_BANDS];		/* bwArray */
     unsigned char         addHarmonicFlag[2];						/* addHarmonicFlag[0/1] = prev/curr */
-    unsigned char         addHarmonic[2][64];						/* addHarmonic[0/1][band] = prev/curr */
+    unsigned char         addHarmonic[2][QMFS_BANDS];						/* addHarmonic[0/1][band] = prev/curr */
 
     int                   gbMask[2];	/* gbMask[0/1] = XBuf[0-31]/XBuf[32-39] */
     signed char           laPrev;
@@ -270,8 +291,8 @@ typedef struct _SBRChan {
     int                   noiseTabIndex;
     int                   sinIndex;
     int                   gainNoiseIndex;
-    int                   gTemp[MAX_NUM_SMOOTH_COEFS][MAX_QMF_BANDS];
-    int                   qTemp[MAX_NUM_SMOOTH_COEFS][MAX_QMF_BANDS];
+    int                   gTemp[MAX_NUM_SMOOTH_COEFS][QMFS_MAX_BANDS];
+    int                   qTemp[MAX_NUM_SMOOTH_COEFS][QMFS_MAX_BANDS];
 
 } SBRChan;
 
@@ -281,10 +302,10 @@ typedef struct _PSInfoSBR {
     int                   sampRateIdx;
 
     /* state info that must be saved for each channel */
-    SBRHeader             sbrHdr[AAC_MAX_NCHANS];
-    SBRGrid               sbrGrid[AAC_MAX_NCHANS];
-    SBRFreq               sbrFreq[AAC_MAX_NCHANS];
-    SBRChan               sbrChan[AAC_MAX_NCHANS];
+    SBRHeader             sbrHdr[AAC_MAX_NCHANS_OUT];
+    SBRGrid               sbrGrid[AAC_MAX_NCHANS_OUT];
+    SBRFreq               sbrFreq[AAC_MAX_NCHANS_OUT];
+    SBRChan               sbrChan[AAC_MAX_NCHANS_OUT];
 
     /* temp variables, no need to save between blocks */
     unsigned char         dataExtra;
@@ -293,11 +314,11 @@ typedef struct _PSInfoSBR {
     int                   extendedDataSize;
 
     signed char           envDataDequantScale[MAX_NCHANS_ELEM][MAX_NUM_ENV];
-    int                   envDataDequant[MAX_NCHANS_ELEM][MAX_NUM_ENV][MAX_QMF_BANDS];
+    int                   envDataDequant[MAX_NCHANS_ELEM][MAX_NUM_ENV][QMFS_MAX_BANDS];
     int                   noiseDataDequant[MAX_NCHANS_ELEM][MAX_NUM_NOISE_FLOORS][MAX_NUM_NOISE_FLOOR_BANDS];
 
-    int                   eCurr[MAX_QMF_BANDS];
-    unsigned char         eCurrExp[MAX_QMF_BANDS];
+    int                   eCurr[QMFS_MAX_BANDS];
+    unsigned char         eCurrExp[QMFS_MAX_BANDS];
     unsigned char         eCurrExpMax;
     signed char           la;
 
@@ -318,25 +339,35 @@ typedef struct _PSInfoSBR {
     int                   sumECurrGLim;
     int                   sumSM;
     int                   sumQM;
-    int                   gLimBoost[MAX_QMF_BANDS];
-    int                   qmLimBoost[MAX_QMF_BANDS];
-    int                   smBoost[MAX_QMF_BANDS];
+    int                   gLimBoost[QMFS_MAX_BANDS];
+    int                   qmLimBoost[QMFS_MAX_BANDS];
+    int                   smBoost[QMFS_MAX_BANDS];
 
-    int                   smBuf[MAX_QMF_BANDS];
-    int                   qmLimBuf[MAX_QMF_BANDS];
-    int                   gLimBuf[MAX_QMF_BANDS];
-    int                   gLimFbits[MAX_QMF_BANDS];
+    int                   smBuf[QMFS_MAX_BANDS];
+    int                   qmLimBuf[QMFS_MAX_BANDS];
+    int                   gLimBuf[QMFS_MAX_BANDS];
+    int                   gLimFbits[QMFS_MAX_BANDS];
 
-    int                   gFiltLast[MAX_QMF_BANDS];
-    int                   qFiltLast[MAX_QMF_BANDS];
+    int                   gFiltLast[QMFS_MAX_BANDS];
+    int                   qFiltLast[QMFS_MAX_BANDS];
 
     /* large buffers */
-    int                   delayIdxQMFA[AAC_MAX_NCHANS];
-    int                   delayQMFA[AAC_MAX_NCHANS][DELAY_SAMPS_QMFA];
-    int                   delayIdxQMFS[AAC_MAX_NCHANS];
-    int                   delayQMFS[AAC_MAX_NCHANS][DELAY_SAMPS_QMFS];
-    int                   XBufDelay[AAC_MAX_NCHANS][HF_GEN][64][2];
-    int                   XBuf[32 + 8][64][2];
+    int                   delayIdxQMFA[AAC_MAX_NCHANS_OUT];
+    int                   delayQMFA[AAC_MAX_NCHANS_OUT][DELAY_SAMPS_QMFA];
+    int                   delayIdxQMFS[AAC_MAX_NCHANS_OUT];
+    int                   delayQMFS[AAC_MAX_NCHANS_OUT][DELAY_SAMPS_QMFS];
+    int                   XBufDelay[AAC_MAX_NCHANS_OUT][HF_GEN][QMFS_BANDS][2];
+    int                   XBuf[32 + 8][QMFS_BANDS][2];
+#if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
+    int                   tempQMF[64];
+#else
+    int                   tempQMF[128];
+#endif
+
+#if defined(AAC_ENABLE_PS) && AAC_ENABLE_PS
+    int                   psUsed;
+    PSState               psState;
+#endif
 
 } PSInfoSBR;
 
@@ -364,7 +395,7 @@ int RatioPowInv(int a, int b, int c);
 int SqrtFix(int x, int fBitsIn, int *fBitsOut);
 
 /* sbrqmf.c */
-int QMFAnalysis(int *inbuf, int *delay, int *XBuf, int fBitsIn, int *delayIdx, int qmfaBands);
+int QMFAnalysis(int *inbuf, int *delay, int *XBuf, int *tempQMF, int fBitsIn, int *delayIdx, int qmfaBands);
 void QMFSynthesis(int *inbuf, int *delay, int *delayIdx, int qmfsBands, short *outbuf, int nChans);
 
 /* sbrside.c */
@@ -377,6 +408,11 @@ void UnpackSBRChannelPair(BitStreamInfo *bsi, PSInfoSBR *psi, int chOut);
 extern const unsigned char k0Tab[NUM_SAMPLE_RATES_SBR][16];
 extern const unsigned char k2Tab[NUM_SAMPLE_RATES_SBR][14];
 extern const unsigned char goalSBTab[NUM_SAMPLE_RATES_SBR];
+#if defined(AAC_ENABLE_SBR_DOWNSAMPLED) && AAC_ENABLE_SBR_DOWNSAMPLED
+extern const unsigned char k0TabCore[NUM_SAMPLE_RATES_SBR][16];
+extern const unsigned char k2TabCore[NUM_SAMPLE_RATES_SBR][14];
+extern const unsigned char goalSBCoreTab[NUM_SAMPLE_RATES_SBR];
+#endif
 extern const HuffInfo huffTabSBRInfo[10];
 #ifdef ESP8266
 extern const signed int /*short*/ huffTabSBR[604];
